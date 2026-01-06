@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather App</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="card">
+        <div class="search">
+            <input type="text" placeholder="Enter city name" spellcheck="false">
+            <button><img src="images/searchbar.png"></button>
+        </div>
+        <div class="weather">
+            <img src="images/rain.png" class="weather-icon">
+            <h1 class="temp">28°C</h1>
+            <h2 class="city">New York</h2>
+            <div class="details">
+                <div class="col">
+                    <img src="images/humidity.png">
+                    <div>
+                        <p class="humidity">50%</p>
+                        <p>humidity</p>
+                    </div>
+                </div>
+                <div class="col">
+                    <img src="images/wind.png">
+                    <div>
+                        <p class="wind">15 km/h</p>
+                        <p>wind speed</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script>
+        // NOTE: Replace the API key with your own and don't commit it to source control
+        const apikey = "0bf6a87f675a0aa5323a036dd384cc78";
+        const apiUrl = "https://api.openweathermap.org/data/2.5/weather?units=metric&q=";
+        const searchBox = document.querySelector(".search input");
+        const searchBtn = document.querySelector(".search button");
+
+        async function checkWeather(city) {
+            if (!city) return;
+
+            const card = document.querySelector('.card');
+            // hide details until we have a response
+            card.classList.remove('show-details');
+            card.classList.add('loading');
+            card.classList.remove('error');
+
+            try {
+                const response = await fetch(apiUrl + encodeURIComponent(city) + `&appid=${apikey}`);
+                const data = await response.json();
+                console.log(data);
+
+                // Handle non-OK responses from the API (e.g., city not found)
+                if (!response.ok) {
+                    card.classList.remove('loading');
+                    card.classList.add('error');
+                    const cityEl = document.querySelector('.city');
+                    cityEl.textContent = 'Invalid city name';
+                    cityEl.classList.add('error');
+                    document.querySelector(".temp").textContent = "--";
+                    document.querySelector(".humidity").textContent = "--";
+                    document.querySelector(".wind").textContent = "--";
+                    document.querySelector('.weather-icon').src = 'images/rain.png';
+                    // show the card even when there's an error so the user sees the message
+                    card.classList.add('show-details');
+                    return;
+                }
+
+                const cityEl = document.querySelector('.city');
+                cityEl.textContent = `${data.name}, ${data.sys?.country || ''}`;
+                cityEl.classList.remove('error');
+                document.querySelector(".temp").textContent = Math.round(data.main.temp) + "°C";
+                document.querySelector(".humidity").textContent = data.main.humidity + "%";
+
+                // Convert wind speed from m/s to km/h
+                const windKmh = (data.wind.speed * 3.6).toFixed(1);
+                document.querySelector(".wind").textContent = windKmh + " km/h";
+
+                // Update weather icon using OpenWeatherMap icon code (fallback to local icon)
+                const iconCode = data.weather?.[0]?.icon;
+                const description = data.weather?.[0]?.description || '';
+                const weatherIconEl = document.querySelector('.weather-icon');
+                if (iconCode) {
+                    weatherIconEl.src = `https://openweathermap.org/img/wn/${iconCode}@2x.png`;
+                    weatherIconEl.alt = description;
+                } else {
+                    weatherIconEl.src = 'images/rain.png';
+                    weatherIconEl.alt = 'weather';
+                }
+
+                // Show details and remove loading/error states
+                card.classList.add('show-details');
+                card.classList.remove('loading');
+                card.classList.remove('error');
+
+            } catch (err) {
+                console.error('Weather fetch error:', err);
+                const cityEl = document.querySelector('.city');
+                cityEl.textContent = "Network error";
+                cityEl.classList.add('error');
+                document.querySelector(".temp").textContent = "--";
+                document.querySelector(".humidity").textContent = "--";
+                document.querySelector(".wind").textContent = "--";
+                // Fallback icon on error
+                document.querySelector('.weather-icon').src = 'images/rain.png';
+                document.querySelector('.weather-icon').alt = 'weather';
+                card.classList.remove('loading');
+                card.classList.add('error');
+                // show the card so the user sees the network error message
+                card.classList.add('show-details');
+            }
+        }
+
+        searchBtn.addEventListener("click", () => {
+            checkWeather(searchBox.value.trim());
+        });
+
+        searchBox.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") checkWeather(searchBox.value.trim());
+        });
+
+        // No default fetch on load — waiting for user input
+        // checkWeather('New York');
+    </script>
+</body>
+</html>
